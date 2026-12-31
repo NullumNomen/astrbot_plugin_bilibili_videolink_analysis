@@ -16,6 +16,7 @@ from .bili_client import BiliClient
 from .bilibili import Cooldown, VideoTarget, card_targets, parse_targets, video_template_values
 
 TARGETS_EXTRA = "bilibili_videolink_analysis.targets"
+REACTED_EXTRA = "bilibili_videolink_analysis.reacted"
 TEMPLATE_FIELD = re.compile(r"\$\{([^{}]+)\}")
 NETWORK_ERRORS = (aiohttp.ClientError, TimeoutError, ValueError)
 PREVIOUS_DEFAULT_TEMPLATE = (
@@ -93,6 +94,7 @@ class BilibiliLinkAnalysis(Star):
         self.in_flight.update(active)
         completed = False
         try:
+            await self._react(event)
             async with self.requests:
                 resolved = await asyncio.wait_for(self.bili.resolve(target), timeout=12)
                 if resolved != target:
@@ -136,6 +138,24 @@ class BilibiliLinkAnalysis(Star):
             if not completed:
                 for reserved in reservations:
                     self.cooldown.release(session, reserved)
+
+    async def _react(self, event: AstrMessageEvent):
+        """Mark the message as being parsed. QQ allows reactions in groups only."""
+        if event.get_extra(REACTED_EXTRA):
+            return
+        event.set_extra(REACTED_EXTRA, True)
+        emoji = str(self.config["reaction_emoji"]).strip()
+        if not emoji or event.get_platform_name() != "aiocqhttp" or not event.get_group_id():
+            return
+        try:
+            await event.bot.call_action(
+                "set_msg_emoji_like",
+                message_id=event.message_obj.message_id,
+                emoji_id=emoji,
+                set=True,
+            )
+        except Exception as error:
+            logger.warning(f"贴表情失败，继续解析：{error}")
 
     async def _send_preview(self, event: AstrMessageEvent, template: str, values: dict[str, str]):
         chains = []

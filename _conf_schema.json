@@ -7,6 +7,7 @@
   "description_limit": {"description": "简介最多显示的字符数", "type": "int", "default": 80},
   "id_preference": {"description": "视频页链接优先使用的稿件号", "type": "string", "options": ["bv", "av"], "default": "bv"},
   "show_error": {"description": "提示自动解析失败", "type": "bool", "default": false},
+  "reaction_emoji": {"description": "解析时贴的表情", "hint": "QQ 表情 ID，仅对 OneBot v11 群消息有效，留空关闭。默认 128064 是 👀。请勿用 289 和 124，astrbot_plugin_parser 靠它们判断是否解析。", "type": "string", "default": "128064"},
   "merge_forward": {
     "description": "以合并转发格式发送",
     "hint": "适用于 OneBot v11 群聊，单条预览也会包装成转发消息。其他场景或转发失败时发送普通消息。",
