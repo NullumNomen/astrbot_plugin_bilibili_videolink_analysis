@@ -7,7 +7,9 @@
   "description_limit": {"description": "简介最多显示的字符数", "type": "int", "default": 80},
   "id_preference": {"description": "视频页链接优先使用的稿件号", "type": "string", "options": ["bv", "av"], "default": "bv"},
   "show_error": {"description": "提示自动解析失败", "type": "bool", "default": false},
-  "reaction_emoji": {"description": "解析时贴的表情", "hint": "QQ 表情 ID，仅对 OneBot v11 群消息有效，留空关闭。默认 128064 是 👀。请勿用 289 和 124，astrbot_plugin_parser 靠它们判断是否解析。", "type": "string", "default": "128064"},
+  "reaction_parsing": {"description": "解析中贴的表情", "hint": "QQ 表情 ID，仅对 OneBot v11 群消息有效，留空关闭。默认 289 是睁眼，解析结束后撤掉。astrbot_plugin_parser 看到 289 会放弃解析，两个插件同时使用时请换一个。", "type": "string", "default": "289"},
+  "reaction_done": {"description": "解析成功贴的表情", "hint": "默认 128076 是 👌，留空关闭。", "type": "string", "default": "128076"},
+  "reaction_failed": {"description": "解析失败贴的表情", "hint": "默认 10060 是 ❌，留空关闭。", "type": "string", "default": "10060"},
   "merge_forward": {
     "description": "以合并转发格式发送",
     "hint": "适用于 OneBot v11 群聊，单条预览也会包装成转发消息。其他场景或转发失败时发送普通消息。",

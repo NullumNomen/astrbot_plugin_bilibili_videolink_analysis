@@ -81,20 +81,31 @@ class BilibiliLinkAnalysis(Star):
                 continue
             targets[target] = source
         limit = max(1, min(10, self.config["parse_limit"]))
-        for target, source in list(targets.items())[:limit]:
-            await self._preview(event, target, source)
+        succeeded = False
+        try:
+            results = [
+                await self._preview(event, target, source)
+                for target, source in list(targets.items())[:limit]
+            ]
+            succeeded = all(results)
+        finally:
+            if event.get_extra(REACTED_EXTRA):
+                await self._react_result(event, succeeded)
 
-    async def _preview(self, event: AstrMessageEvent, target: VideoTarget, source: str):
+    async def _preview(self, event: AstrMessageEvent, target: VideoTarget, source: str) -> bool:
+        """Send one preview. Returns False on failure; a skipped duplicate is not a failure."""
         session = event.unified_msg_origin
         source_key = (session, target)
         if source_key in self.in_flight or not self.cooldown.reserve(session, target, monotonic()):
-            return
+            return True
         reservations = {target}
         active = {source_key}
         self.in_flight.update(active)
         completed = False
         try:
-            await self._react(event)
+            if not event.get_extra(REACTED_EXTRA):
+                event.set_extra(REACTED_EXTRA, True)
+                await self._react(event, "reaction_parsing")
             async with self.requests:
                 resolved = await asyncio.wait_for(self.bili.resolve(target), timeout=12)
                 if resolved != target:
@@ -103,7 +114,7 @@ class BilibiliLinkAnalysis(Star):
                         session, resolved, monotonic()
                     ):
                         completed = True
-                        return
+                        return True
                     self.in_flight.add(resolved_key)
                     active.add(resolved_key)
                     reservations.add(resolved)
@@ -119,7 +130,7 @@ class BilibiliLinkAnalysis(Star):
                     session, canonical, monotonic()
                 ):
                     completed = True
-                    return
+                    return True
                 reservations.add(canonical)
                 active.add((session, canonical))
                 self.in_flight.add((session, canonical))
@@ -138,13 +149,11 @@ class BilibiliLinkAnalysis(Star):
             if not completed:
                 for reserved in reservations:
                     self.cooldown.release(session, reserved)
+        return completed
 
-    async def _react(self, event: AstrMessageEvent):
-        """Mark the message as being parsed. QQ allows reactions in groups only."""
-        if event.get_extra(REACTED_EXTRA):
-            return
-        event.set_extra(REACTED_EXTRA, True)
-        emoji = str(self.config["reaction_emoji"]).strip()
+    async def _react(self, event: AstrMessageEvent, setting: str, add: bool = True):
+        """Add or remove the configured reaction. QQ allows reactions in groups only."""
+        emoji = str(self.config[setting]).strip()
         if not emoji or event.get_platform_name() != "aiocqhttp" or not event.get_group_id():
             return
         try:
@@ -152,10 +161,14 @@ class BilibiliLinkAnalysis(Star):
                 "set_msg_emoji_like",
                 message_id=event.message_obj.message_id,
                 emoji_id=emoji,
-                set=True,
+                set=add,
             )
         except Exception as error:
-            logger.warning(f"贴表情失败，继续解析：{error}")
+            logger.warning(f"贴表情失败，不影响解析：{error}")
+
+    async def _react_result(self, event: AstrMessageEvent, succeeded: bool):
+        await self._react(event, "reaction_parsing", add=False)
+        await self._react(event, "reaction_done" if succeeded else "reaction_failed")
 
     async def _send_preview(self, event: AstrMessageEvent, template: str, values: dict[str, str]):
         chains = []
